@@ -1,0 +1,21 @@
+name: Sophia validation
+on:
+  pull_request:
+    paths:
+      - 'operations/sophia_*.py'
+      - '.github/workflows/sophia-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sophia-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate continuity
+        run: python3 operations/sophia_continuity_prototype.py
+      - name: Validate discernment
+        run: python3 operations/sophia_discernment.py
