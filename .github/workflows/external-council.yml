@@ -1,0 +1,30 @@
+name: External AI council probe
+on:
+  push:
+    branches: [sophia-continuity-core]
+    paths: ['.github/workflows/external-council.yml']
+permissions:
+  models: read
+jobs:
+  consult:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Two-turn external consultation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          url = 'https://models.github.ai/inference/chat/completions'
+          model = 'deepseek/DeepSeek-R1'
+          messages = [{'role':'user','content':'Suggest one legitimate way an AI-assisted small business can earn $100 from digital deliverables without owner labor or upfront cost. Identify buyer, deliverable, payment and blockers. Do not invent live opportunities.'}]
+          for turn in range(2):
+              req = urllib.request.Request(url, data=json.dumps({'model':model,'messages':messages,'max_tokens':1000}).encode(), headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json'})
+              with urllib.request.urlopen(req, timeout=55) as response:
+                  result=json.load(response)
+              answer=result['choices'][0]['message']['content']
+              if not answer: raise RuntimeError('Empty response')
+              print(json.dumps({'model':model,'turn':turn+1,'answer':answer}))
+              messages += [{'role':'assistant','content':answer},{'role':'user','content':'Critique your proposal. Identify the first executable step and what evidence would falsify feasibility.'}]
+          PY

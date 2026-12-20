@@ -1,0 +1,52 @@
+name: Sophia validation
+on:
+  pull_request:
+    paths:
+      - 'operations/sophia_*.py'
+      - '.github/workflows/sophia-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sophia-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate continuity
+        run: python3 operations/sophia_continuity_prototype.py
+      - name: Validate discernment
+        run: python3 operations/sophia_discernment.py
+  council:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'sophia-continuity-core'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions: {}
+    steps:
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install torch==2.9.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.3
+      - name: Independent two-turn consultation
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          python - <<'PY'
+          import torch, json
+          from transformers import AutoTokenizer, AutoModelForCausalLM
+          name = "Qwen/Qwen2.5-0.5B-Instruct"
+          torch.set_num_threads(2)
+          tokenizer = AutoTokenizer.from_pretrained(name, trust_remote_code=False)
+          model = AutoModelForCausalLM.from_pretrained(name, trust_remote_code=False).eval()
+          messages = [{"role":"user","content":"Propose one legitimate digital deliverable an AI-assisted small business could sell for $100 without upfront spending or owner labor. State buyer type and how to verify demand. Do not invent actual buyers."}]
+          for i in range(2):
+              inputs = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_tensors="pt")
+              with torch.inference_mode():
+                  output = model.generate(inputs, max_new_tokens=180, do_sample=False, pad_token_id=tokenizer.eos_token_id)
+              answer = tokenizer.decode(output[0, inputs.shape[1]:], skip_special_tokens=True).strip()
+              if not answer: raise RuntimeError("Empty model response")
+              print(json.dumps({"model":name,"turn":i+1,"answer":answer}), flush=True)
+              messages.extend([{"role":"assistant","content":answer},{"role":"user","content":"Critique that proposal and name the first practical test of buyer demand."}])
+          PY
