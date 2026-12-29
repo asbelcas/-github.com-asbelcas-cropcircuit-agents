@@ -70,3 +70,14 @@ Use the larger tools for:
 - direct-market unit economics
 
 The Pocket Console is the minimum useful operating surface.
+
+## Keyboard check for section navigation
+
+Open `farm_ops_console.html` offline in a clean browser profile. At 320 and
+390 CSS pixels wide, use Tab to visit all nine section buttons. Alternate
+Enter and Space to open each section. The focus outline should follow Tab
+while the underline stays on the current section until activation.
+
+In the accessibility inspector, check that exactly one button has
+`aria-current="true"` and its `aria-controls` matches the visible panel ID.
+Repeat at desktop width. No farm records are needed.
